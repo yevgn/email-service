@@ -10,12 +10,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import ru.antonov.email_service.kafka.event.*;
-import ru.antonov.kafkacontract.events.CruiseUpdated;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
-
-import ru.antonov.kafkacontract.User;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +38,11 @@ public class EmailService {
         }
     }
 
+    /**
+     * Формирует и отправляет владельцу билета уведомление об успешном бронировании.
+     *
+     * @param event событие с данными забронированного билета, рейса и получателя письма
+     */
     public void sendTicketBookedNotification(TicketBookedEvent event) {
         String subject = "Уведомление о бронировании билета на поезд";
 
@@ -57,6 +59,11 @@ public class EmailService {
     }
 
 
+    /**
+     * Формирует и отправляет пассажирам уведомление об изменении времени остановки рейса.
+     *
+     * @param event событие с данными измененного рейса и списком получателей письма
+     */
     public void sendCruiseUpdatedNotification(CruiseUpdatedEvent event) {
         String subject = "Уведомление об изменении рейса";
 
@@ -78,6 +85,11 @@ public class EmailService {
         );
     }
 
+    /**
+     * Формирует и отправляет владельцу билета уведомление о неудачной попытке бронирования.
+     *
+     * @param event событие с данными попытки бронирования и причиной ошибки
+     */
     public void sendTicketFailedToBookNotification(TicketFailedEvent event) {
         String subject = "Уведомление о неудачном бронировании билета на поезд";
 
@@ -94,6 +106,11 @@ public class EmailService {
         sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
     }
 
+    /**
+     * Формирует и отправляет владельцу билета уведомление об успешном возврате билета.
+     *
+     * @param event событие с данными возвращенного билета и суммой возврата
+     */
     public void sendTicketCancelledNotification(TicketCancelledEvent event) {
         String subject = "Уведомление о возврате билета";
 
@@ -106,6 +123,11 @@ public class EmailService {
         sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
     }
 
+    /**
+     * Формирует и отправляет владельцу билета уведомление о неудачной попытке возврата.
+     *
+     * @param event событие с данными попытки возврата, суммой и причиной ошибки
+     */
     public void sendTicketFailedToCancelNotification(TicketFailedToCancelEvent event) {
         String subject = "Уведомление о неудачном возврате билета";
 

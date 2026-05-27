@@ -20,6 +20,14 @@ public class TicketFailedToCancelConsumer {
     private final ObjectMapper objectMapper;
     private final EmailService emailService;
 
+    /**
+     * Обрабатывает Kafka-сообщение о неудачном возврате билета и запускает отправку уведомления.
+     *
+     * @param payload JSON-представление события неудачного возврата
+     * @param offset смещение сообщения в Kafka
+     * @param partition номер раздела Kafka, из которого получено сообщение
+     * @throws Exception если сообщение не удалось преобразовать в событие
+     */
     @KafkaListener(
             topics = "ticket-failed-to-cancel-topic",
             groupId = "email-service",

@@ -18,6 +18,14 @@ public class TicketBookedConsumer {
     private final ObjectMapper objectMapper;
     private final EmailService emailService;
 
+    /**
+     * Обрабатывает Kafka-сообщение об успешном бронировании билета и запускает отправку уведомления.
+     *
+     * @param payload JSON-представление события бронирования
+     * @param offset смещение сообщения в Kafka
+     * @param partition номер раздела Kafka, из которого получено сообщение
+     * @throws Exception если сообщение не удалось преобразовать в событие
+     */
     @KafkaListener(
             topics = "ticket-booked-topic",
             groupId = "email-service",

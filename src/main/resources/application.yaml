@@ -3,3 +3,7 @@ spring:
     name: email-service
     sender-email: yvgnantnv@yandex.ru
 
+server:
+  port: 8082
+  servlet:
+    context-path: /email-service/api/v1

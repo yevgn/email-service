@@ -1,6 +1,5 @@
 package ru.antonov.email_service.service;
 
-import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,12 +8,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
-import ru.antonov.kafka.events.CruiseUpdated;
-import ru.antonov.kafka.events.TicketPurchased;
 
+import ru.antonov.email_service.kafka.event.*;
+import ru.antonov.kafkacontract.events.CruiseUpdated;
+
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
-import ru.antonov.kafka.User;
-import ru.antonov.kafka.events.TicketReturned;
+
+import ru.antonov.kafkacontract.User;
 
 @Service
 @RequiredArgsConstructor
@@ -35,56 +36,89 @@ public class EmailService {
             helper.setText(text, true);
             helper.setFrom(senderEmail);
             mailSender.send(message);
-        } catch (MessagingException ex) {
+        } catch (Exception ex) {
             log.error("Ошибка при отправке письма пользователям {}: {}", Arrays.toString(sendTo), ex.getMessage());
         }
     }
 
-    public void sendTicketPurchasedNotification(TicketPurchased event) {
-        String subject = "Уведомление о покупке билета на поезд";
+    public void sendTicketBookedNotification(TicketBookedEvent event) {
+        String subject = "Уведомление о бронировании билета на поезд";
 
-        String htmlText = String.format("<p>Добрый день, %s %s!</p>" +
-                        "<p>Вы купили билет на рейс №%s %s-%s:</p>" +
+        String htmlText = String.format("<p>Добрый день, %s!</p>" +
+                        "<p>Вы купили билет на рейс №%s:</p>" +
                         "<p>Отправление со станции %s(%s). Прибытие - на станцию %s(%s):</p>" +
-                        "<p>Стоимость билета: %s</p>",
-                event.getUser().getName(), event.getUser().getSurname(), event.getCruise().getNumber(),
-                event.getCruise().getStartLocation(), event.getCruise().getEndLocation(),
-                event.getDepartureStationName(), event.getDepartureStationLocation(),
-                event.getArrivalStationName(), event.getArrivalStationLocation(), event.getFare());
+                        "<p>Стоимость билета: %s. Место: %s. Время бронирования: %s</p>",
+                event.getOwnerFullName(), event.getCruiseNumber(), event.getFromStation(), event.getFromLocation(), event.getToStation(),
+                event.getToLocation(), event.getFare(), event.getSeatNumber(),
+                event.getBookedAt().format(DateTimeFormatter.ofPattern("MM.dd.yyyy HH:mm"))
+        );
 
-        sendEmail(subject, htmlText, new String[]{event.getUser().getEmail()});
+        sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
     }
 
-    public void sendTicketReturnedNotification(TicketReturned event) {
-        String subject = "Уведомление о сдаче билета на поезд";
 
-        String htmlText = String.format("<p>Добрый день, %s %s!</p>" +
-                        "<p>Вы сдали билет на рейс №%s %s-%s:</p>" +
-                        "<p>Денежные средства в количестве %s был возвращены на вашу карту</p>",
-                event.getUser().getName(), event.getUser().getSurname(),
-                event.getCruise().getNumber(), event.getCruise().getStartLocation(), event.getCruise().getEndLocation(),
-                event.getFare());
-
-        sendEmail(subject, htmlText, new String[]{event.getUser().getEmail()});
-    }
-
-    public void sendCruiseUpdatedNotification(CruiseUpdated event) {
+    public void sendCruiseUpdatedNotification(CruiseUpdatedEvent event) {
         String subject = "Уведомление об изменении рейса";
 
         String htmlText = String.format("<p>Добрый день!" +
-                        "<p>Произошли изменения во времени прибытия рейса №%s %s-%s:</p>" +
+                        "<p>Произошли изменения рейса №%s:</p>" +
                         "<p>на станцию %s (%s). Старое время прибытия - %s, старое время отправления - %s.</p>" +
                         "<p>Новое время прибытия - %s, новое время отправления - %s.</p>",
-                        event.getCruise().getNumber(), event.getCruise().getStartLocation(), event.getCruise().getEndLocation(),
-                        event.getUpdatedStopStationName(), event.getUpdatedStopStationLocation(),
-                        event.getOldPlannedArrival(), event.getOldPlannedDeparture(),
-                        event.getNewPlannedArrival(), event.getNewPlannedDeparture()
-                );
+                event.getCruiseNumber(), event.getUpdatedStopName(), event.getUpdatedStopLocation(),
+                event.getOldArrival(), event.getOldDeparture(), event.getNewArrival(), event.getNewDeparture()
+        );
 
         sendEmail(
                 subject,
                 htmlText,
-                event.getTargetUsers().stream().map(User::getEmail).toList().toArray(new String[0])
+                event.getTargetUsers().stream()
+                        .map(CruiseUpdatedEvent.User::getEmail)
+                        .toList()
+                        .toArray(new String[0])
         );
+    }
+
+    public void sendTicketFailedToBookNotification(TicketFailedEvent event) {
+        String subject = "Уведомление о неудачном бронировании билета на поезд";
+
+        String htmlText = String.format("<p>Добрый день, %s!</p>" +
+                        "<p>Вы пытались купить билет на рейс №%s:</p>" +
+                        "<p>Отправление со станции %s(%s). Прибытие - на станцию %s(%s):</p>" +
+                        "<p>Место: %s.</p>" +
+                        "<p>К сожалению, приобрести билет не удалось. %s</p>",
+                event.getOwnerFullName(), event.getCruiseNumber(), event.getFromStation(),
+                event.getFromLocation(), event.getToStation(), event.getToLocation(), event.getSeatNumber(),
+                event.getErrorMessage()
+        );
+
+        sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
+    }
+
+    public void sendTicketCancelledNotification(TicketCancelledEvent event) {
+        String subject = "Уведомление о возврате билета";
+
+        String htmlText = String.format("<p>Добрый день, %s!</p>" +
+                        "<p>Билет на место %s рейса №%s (отправление с %s(%s), прибытие в %s(%s)) был сдан</p>" +
+                        "<p>Денежные средства в количестве %s были возвращены на вашу карту</p>",
+                event.getOwnerFullName(), event.getSeatNumber(), event.getCruiseNumber(), event.getFromLocation(),
+                event.getFromStation(), event.getToLocation(), event.getToStation(), event.getAmount());
+
+        sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
+    }
+
+    public void sendTicketFailedToCancelNotification(TicketFailedToCancelEvent event) {
+        String subject = "Уведомление о неудачном возврате билета";
+
+        String htmlText = String.format("<p>Добрый день, %s!</p>" +
+                        "<p>Вы пытались вернуть билет на рейс №%s:</p>" +
+                        "<p>Отправление со станции %s(%s). Прибытие - на станцию %s(%s):</p>" +
+                        "<p>Место: %s.</p>" +
+                        "<p>К сожалению, вернуть билет не удалось. Денежные средства в размере %s " +
+                        "не были возвращены. Причина: %s</p>",
+                event.getOwnerFullName(), event.getCruiseNumber(), event.getFromStation(), event.getFromLocation(), event.getToStation(),
+                event.getToLocation(), event.getSeatNumber(), event.getAmount(), event.getErrorMessage()
+        );
+
+        sendEmail(subject, htmlText, new String[]{event.getOwnerEmail()});
     }
 }
